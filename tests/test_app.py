@@ -29,7 +29,7 @@ class FakeSheet:
 
     def batch_update(self, data, **kwargs):
         for item in data:
-            m = re.match(r"([A-G])(\d+)(?::([A-G])\d+)?", item["range"])
+            m = re.match(r"([A-J])(\d+)(?::([A-J])\d+)?", item["range"])
             col, row = ord(m.group(1)) - 65, int(m.group(2))
             for i, value in enumerate(item["values"][0]):
                 self.rows[row - 1][col + i] = value
@@ -113,10 +113,13 @@ class TodoAppTest(unittest.TestCase):
         a_id = self.sheet.rows[1][0]
         self.client.post(f"/toggle/{a_id}", data={"csrf": self.csrf()})
         self.assertEqual(self.sheet.rows[1][4], "済")
+        self.assertRegex(self.sheet.rows[1][9], r"^\d{4}-\d\d-\d\d \d\d:\d\d$")  # 完了日時
         titles = re.findall(r'<div class="title">(.*?)</div>', self.client.get("/").get_data(as_text=True))
-        self.assertEqual(titles, ["B", "A"])  # 完了は一番下
+        self.assertEqual(titles, ["B"])  # 課題2：完了したものは一覧に出さず「やったこと」へ
+        self.assertIn(">A</div>", self.client.get("/done").get_data(as_text=True))
         self.client.post(f"/toggle/{a_id}", data={"csrf": self.csrf()})
         self.assertEqual(self.sheet.rows[1][4], "")
+        self.assertEqual(self.sheet.rows[1][9], "")  # 戻すと完了日時も消える
 
     def test_T9_削除(self):
         self.login()

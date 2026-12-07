@@ -389,6 +389,7 @@ def index():
     for name, choices in [("sort", SORTS), ("cat", ["all", *CATEGORIES])]:
         if request.args.get(name) in choices:
             session[name] = request.args[name]
+    undo_id = session.pop("undo", None)   # 完了にした直後だけ「元に戻す」を出す
     sort = session.get("sort", "due")
     cat = session.get("cat", "all")
     todos = [t for t in load_todos(open_sheet()) if not t["done"]]
@@ -399,7 +400,8 @@ def index():
     for todo in todos:
         todo["state"] = due_state(todo, this_day)   # over＝期限切れ（赤）、today＝今日（オレンジ）
     return render_template("index.html", todos=sort_todos(todos, sort), total=total,
-                           sort=sort, cat=cat, sorts=SORTS, categories=CATEGORIES)
+                           sort=sort, cat=cat, sorts=SORTS, categories=CATEGORIES,
+                           undo_id=undo_id)
 
 
 @app.route("/done")
@@ -487,6 +489,7 @@ def toggle(todo_id):
         flash(f"「{todo['title']}」を未完了に戻しました。")
     else:
         flash(f"「{todo['title']}」を完了にしました。「やったこと」に記録しました。")
+        session["undo"] = todo_id   # お知らせに「元に戻す」ボタンを出すため
     # 「やったこと」画面から戻したときは、その画面（同じ期間）に帰る
     if request.form.get("back") in PERIODS:
         return redirect(url_for("done", period=request.form["back"]))

@@ -147,6 +147,13 @@ class DoneTest(Base):
         self.assertIn("4件 完了", html)
         self.assertIn("先月より +3件", html)   # 11月は先々週の1件
 
+    def test_T6_完了の直後だけ元に戻すが出る(self):
+        self.client.post("/toggle/未完了", data={"csrf": self.csrf()})
+        html = self.client.get("/").get_data(as_text=True)
+        self.assertIn('action="/toggle/未完了"', html.split('class="tools"')[0].replace("%E6%9C%AA%E5%AE%8C%E4%BA%86", "未完了"))
+        self.assertIn("元に戻す", html)
+        self.assertNotIn("元に戻す", self.client.get("/").get_data(as_text=True))   # 開き直すと消える
+
     def test_T6_やったことから戻すと同じ画面に帰る(self):
         r = self.client.post("/toggle/今週1", data={"csrf": self.csrf(), "back": "this_week"})
         self.assertIn("/done?period=this_week", r.headers["Location"])

@@ -31,12 +31,27 @@
   .chips a { flex:none; min-height:40px; line-height:38px; padding:0 14px; border:1px solid #d1d5db; border-radius:20px;
              background:#fff; color:#374151; text-decoration:none; font-size:.9rem; }
   .chips a.on { background:var(--main); border-color:var(--main); color:#fff; font-weight:700; }
+  /* 押した瞬間に ☑ に変え、緑・取り消し線で「押せた」と分かるようにする */
+  .item.checking { opacity:.6; transition:opacity .4s; }
+  .item.checking .check { color:#16a34a; transform:scale(1.25); transition:transform .15s; }
+  .item.checking .title { text-decoration:line-through; }
+  .undo { display:flex; align-items:center; justify-content:space-between; gap:8px; background:#ecfdf5; border:1px solid #a7f3d0;
+          border-radius:10px; padding:6px 6px 6px 12px; margin:-6px 0 12px; color:#065f46; font-size:.9rem; }
+  .undo button { min-height:40px; padding:0 14px; border:1px solid #059669; border-radius:8px; background:#fff; color:#065f46; font-weight:700; cursor:pointer; }
   .to-done { font-weight:700; text-decoration:none; white-space:nowrap; }
 </style>
 <div class="head">
   <h1>To Do リスト</h1>
   <a class="to-done" href="{{ url_for('done') }}">🎉 やったこと →</a>
 </div>
+
+{% if undo_id %}
+<form class="undo" method="post" action="{{ url_for('toggle', todo_id=undo_id) }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <span>押し間違えたときは →</span>
+  <button type="submit">元に戻す</button>
+</form>
+{% endif %}
 
 {% if total %}
 <div class="tools">
@@ -58,7 +73,7 @@
 <ul class="list">
   {% for t in todos %}
   <li class="item {{ t.state }} {{ 'done' if t.done }}">
-    <form method="post" action="{{ url_for('toggle', todo_id=t.id) }}">
+    <form method="post" action="{{ url_for('toggle', todo_id=t.id) }}" class="toggle">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <button class="check" type="submit" aria-label="{{ '未完了に戻す' if t.done else '完了にする' }}">{{ '☑' if t.done else '☐' }}</button>
     </form>
@@ -86,6 +101,19 @@
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <button class="link-btn" type="submit">ログアウト</button>
 </form>
+<script>
+  // ☐ を押したら、すぐ ☑ に変えて少し見せてから送る（押せたことが分かるように）
+  document.querySelectorAll("form.toggle").forEach((form) => {
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const item = form.closest(".item");
+      if (item.classList.contains("checking")) return;   // 2回押しを防ぐ
+      item.classList.add("checking");
+      form.querySelector(".check").textContent = "☑";
+      setTimeout(() => form.submit(), 500);
+    });
+  });
+</script>
 {% endblock %}
 
 {% block bottom %}

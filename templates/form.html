@@ -1,6 +1,18 @@
 {% extends "base.html" %}
 {% block title %}{{ '編集' if mode == 'edit' else '追加' }}｜To Do リスト{% endblock %}
 {% block content %}
+<style>
+  .label { display:block; font-weight:600; margin:14px 0 6px; }
+  .choice { display:flex; gap:8px; }
+  .choice label { flex:1; margin:0; font-weight:600; }
+  .choice input { position:absolute; opacity:0; }
+  .choice span { display:block; text-align:center; min-height:44px; line-height:42px; border:1px solid #d1d5db; border-radius:10px; background:#fff; }
+  .choice input:focus-visible + span { outline:2px solid var(--main); }
+  .choice .pri-1 input:checked + span { background:var(--imp); border-color:var(--imp); color:#fff; }
+  .choice .pri-2 input:checked + span { background:var(--main); border-color:var(--main); color:#fff; }
+  .choice .pri-3 input:checked + span { background:#6b7280; border-color:#6b7280; color:#fff; }
+  select { width:100%; font-size:16px; padding:12px; border:1px solid #d1d5db; border-radius:10px; background:#fff; min-height:48px; }
+</style>
 <p><a href="{{ url_for('index') }}">← 一覧に戻る</a></p>
 <h1>{{ 'やることを編集' if mode == 'edit' else 'やることを追加' }}</h1>
 
@@ -18,6 +30,19 @@
 
   <label for="due">期日 <span class="opt">（なくてもOK）</span></label>
   <input type="date" id="due" name="due" value="{{ values.due }}">
+
+  <!-- 重要度：選択肢を開かずに1回で押せるよう、3つのボタンにする -->
+  <span class="label">重要度</span>
+  <div class="choice" role="radiogroup" aria-label="重要度">
+    {% for p in priorities %}
+    <label class="pri-{{ loop.index }}"><input type="radio" name="priority" value="{{ p }}" {{ 'checked' if values.priority == p }}><span>{{ p }}</span></label>
+    {% endfor %}
+  </div>
+
+  <label for="category">カテゴリ</label>
+  <select id="category" name="category">
+    {% for c in categories %}<option value="{{ c }}" {{ 'selected' if values.category == c }}>{{ c }}</option>{% endfor %}
+  </select>
 
   <button class="btn" type="submit" id="save">{{ '保存する' if mode == 'edit' else '登録する' }}</button>
   <p class="hint" id="save-hint">タイトルを入れると押せるようになります。</p>

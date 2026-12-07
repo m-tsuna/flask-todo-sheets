@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}やったこと｜To Do リスト{% endblock %}
+{% block content %}
+<style>
+  .seg { display:flex; background:#e5e7eb; border-radius:12px; padding:3px; margin-bottom:14px; }
+  .seg a { flex:1; text-align:center; min-height:44px; line-height:44px; border-radius:10px; text-decoration:none; color:#374151; font-weight:600; }
+  .seg a.on { background:#fff; color:var(--main); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .total { text-align:center; background:#fff; border-radius:14px; padding:18px 12px; margin-bottom:16px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  .total .num { font-size:2.4rem; font-weight:800; color:#16a34a; line-height:1.2; }
+  .total .diff { color:var(--sub); font-size:.9rem; }
+  .total .diff.up { color:#16a34a; font-weight:700; }
+  .day { font-weight:700; margin:16px 0 6px; color:#374151; }
+  .day small { color:var(--sub); font-weight:400; margin-left:6px; }
+  .item { display:flex; align-items:center; background:#fff; border-radius:12px; margin-bottom:8px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  .item form { display:flex; }
+  .check { width:52px; min-height:48px; border:none; background:none; font-size:1.5rem; cursor:pointer; color:#16a34a; }
+  .item .title { flex:1; padding:10px 12px 10px 0; overflow-wrap:anywhere; }
+  .item .time { color:var(--sub); font-size:.8rem; padding-right:12px; white-space:nowrap; }
+  .empty { text-align:center; color:var(--sub); padding:30px 0; }
+</style>
+<p><a href="{{ url_for('index') }}">← 一覧に戻る</a></p>
+<h1>🎉 やったこと</h1>
+
+<div class="seg" role="group" aria-label="期間">
+  {% for key, name in periods.items() %}
+  <a href="{{ url_for('done', period=key) }}" class="{{ 'on' if period == key }}">{{ name }}</a>
+  {% endfor %}
+</div>
+
+<div class="total">
+  <div>{{ periods[period] }}</div>
+  <div class="num">{{ count }}件 完了</div>
+  {% if diff > 0 %}<div class="diff up">{{ prev_name }}より +{{ diff }}件</div>
+  {% elif diff < 0 %}<div class="diff">{{ prev_name }}より {{ diff }}件</div>
+  {% else %}<div class="diff">{{ prev_name }}と同じ</div>{% endif %}
+</div>
+
+{% for label, items in days %}
+<div class="day">{{ label }}<small>{{ items|length }}件</small></div>
+{% for t in items %}
+<div class="item">
+  <form method="post" action="{{ url_for('toggle', todo_id=t.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="back" value="{{ period }}">
+    <button class="check" type="submit" aria-label="未完了に戻す">☑</button>
+  </form>
+  <div class="title">{{ t.title }}</div>
+  <div class="time">{{ t.done_at[11:16] }}</div>
+</div>
+{% endfor %}
+{% else %}
+<p class="empty">{{ periods[period] }}完了したものはまだありません。<br>一覧で ☐ を押すと、ここに記録されます。</p>
+{% endfor %}
+{% if days %}<p class="hint">☑ を押すと未完了に戻せます。</p>{% endif %}
+{% endblock %}

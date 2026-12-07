@@ -54,3 +54,5 @@ python -m unittest discover tests
 
 環境変数に `SPREADSHEET_ID`・`APP_PASSWORD`・`SECRET_KEY`・`GOOGLE_SERVICE_ACCOUNT_JSON`（鍵の JSON の中身をまるごと）を入れて、`vercel deploy --prod`。
 どのファイルを動かすかは `pyproject.toml` の `[tool.vercel] entrypoint = "app:app"` で指定しています。
+
+GitHub の main に push すると、Vercel が自動で公開し直します（10〜20秒ほど）。

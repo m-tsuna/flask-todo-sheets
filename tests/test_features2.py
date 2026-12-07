@@ -118,6 +118,31 @@ class OldSheetTest(Base):
         self.assertEqual(todos[1]["done_at"], "2026-12-08 11:00")   # 更新日時で代わりにする
 
 
+class MigrateTest(unittest.TestCase):
+    """課題1の7列のシートに、右に3列を足して見出しを書く（open_sheet の本物の処理）"""
+
+    def test_T2_7列のシートに列を足す(self):
+        sheet = FakeSheet()
+        sheet.rows = [list(todo_app.OLD_HEADERS), ["id1", "前から"] + [""] * 5]
+        sheet.col_count = 7
+        sheet.add_cols = lambda n: setattr(sheet, "col_count", sheet.col_count + n)
+        sheet.row_values = lambda n: sheet.rows[n - 1]
+        def update(values, cell):
+            if len(values[0]) > sheet.col_count:
+                raise AssertionError("表の幅より右に書こうとした")
+            sheet.rows[0] = list(values[0])
+        sheet.update = update
+        book = mock.Mock(); book.worksheet.return_value = sheet
+        client = mock.Mock(); client.open_by_key.return_value = book
+        todo_app._sheet_cache.clear()
+        self.addCleanup(todo_app._sheet_cache.clear)
+        with mock.patch.object(todo_app.gspread, "service_account_from_dict", return_value=client):
+            self.assertIs(todo_app.open_sheet(), sheet)
+        self.assertEqual(sheet.col_count, 10)
+        self.assertEqual(sheet.rows[0], todo_app.HEADERS)
+        self.assertEqual(sheet.rows[1][1], "前から")
+
+
 class DoneTest(Base):
     """F2 やったこと"""
 
@@ -154,6 +179,14 @@ class DoneTest(Base):
         self.assertIn("元に戻す", html)
         self.assertNotIn("元に戻す", self.client.get("/").get_data(as_text=True))   # 開き直すと消える
 
+    def test_レビュー_元に戻すを2回押しても未完了のまま(self):
+        for _ in range(2):
+            self.client.post("/toggle/今週1", data={"csrf": self.csrf(), "to": "open"})
+        self.assertEqual((self.sheet.rows[1][4], self.sheet.rows[1][9]), ("", ""))
+        for _ in range(2):
+            self.client.post("/toggle/今週1", data={"csrf": self.csrf(), "to": "done"})
+        self.assertEqual(self.sheet.rows[1][4], "済")
+
     def test_T6_やったことから戻すと同じ画面に帰る(self):
         r = self.client.post("/toggle/今週1", data={"csrf": self.csrf(), "back": "this_week"})
         self.assertIn("/done?period=this_week", r.headers["Location"])
@@ -169,11 +202,14 @@ class LineTest(Base):
         self.reply = patcher.start()
         self.addCleanup(patcher.stop)
 
-    def post(self, text=None, user=OWNER, message=None, signature=None):
+    def post(self, text=None, user=OWNER, message=None, signature=None, source_type="user",
+             redelivery=False, body=None):
         message = message or {"type": "text", "text": text}
-        body = json.dumps({"events": [{"type": "message", "replyToken": "r" * 32,
-                                       "source": {"type": "user", "userId": user},
-                                       "message": message}]}).encode()
+        if body is None:
+            body = json.dumps({"events": [{"type": "message", "replyToken": "r" * 32,
+                                           "source": {"type": source_type, "userId": user},
+                                           "deliveryContext": {"isRedelivery": redelivery},
+                                           "message": message}]}).encode()
         if signature is None:
             digest = hmac.new(os.environ["LINE_CHANNEL_SECRET"].encode(), body, hashlib.sha256).digest()
             signature = base64.b64encode(digest).decode()
@@ -236,6 +272,16 @@ class LineTest(Base):
             self.assertEqual(self.post("牛乳").status_code, 500)
         self.login()
         self.assertEqual(self.client.get("/").status_code, 200)   # 一覧は使える
+
+    def test_レビュー_グループと送り直しは登録しない(self):
+        self.post("了解", source_type="group")
+        self.post("牛乳", redelivery=True)
+        self.assertEqual(len(self.sheet.rows), 1)
+        self.reply.assert_not_called()
+
+    def test_レビュー_壊れた文字は400(self):
+        self.assertEqual(self.post(body=b'{"events": "\xff\xfe"}').status_code, 400)
+        self.assertEqual(self.post(body=b'{"events": [1, "x"]}').status_code, 200)
 
     def test_検証ボタン_eventsが空(self):
         body = b'{"events":[]}'

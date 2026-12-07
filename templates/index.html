@@ -48,6 +48,7 @@
 {% if undo_id %}
 <form class="undo" method="post" action="{{ url_for('toggle', todo_id=undo_id) }}">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="to" value="open">
   <span>押し間違えたときは →</span>
   <button type="submit">元に戻す</button>
 </form>
@@ -75,6 +76,7 @@
   <li class="item {{ t.state }} {{ 'done' if t.done }}">
     <form method="post" action="{{ url_for('toggle', todo_id=t.id) }}" class="toggle">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="to" value="done">
       <button class="check" type="submit" aria-label="{{ '未完了に戻す' if t.done else '完了にする' }}">{{ '☑' if t.done else '☐' }}</button>
     </form>
     <a class="body" href="{{ url_for('edit', todo_id=t.id) }}">
@@ -111,6 +113,14 @@
       item.classList.add("checking");
       form.querySelector(".check").textContent = "☑";
       setTimeout(() => form.submit(), 500);
+    });
+  });
+  // ブラウザの「戻る」で、押した途中の見た目のまま戻ってきたら ☐ にする（押せなくなるのを防ぐ）
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    document.querySelectorAll(".item.checking").forEach((item) => {
+      item.classList.remove("checking");
+      item.querySelector(".check").textContent = "☐";
     });
   });
 </script>

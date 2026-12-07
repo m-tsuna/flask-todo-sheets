@@ -22,8 +22,7 @@ WORD_DONE = "やったこと"           # 今週完了したものを返す
 WORD_HELP = "使い方"               # 使い方を返す
 IMPORTANT_MARKS = ("！", "!")      # 先頭にあると重要度「高」で登録
 LIST_MAX = 20                      # 「一覧」で返す最大の件数
-TITLE_MAX = 100                    # タイトルの文字数の上限（app.py と同じ）
-CONTENT_MAX = 1000                 # 内容の文字数の上限（app.py と同じ）
+# 文字数の上限は app.py の先頭の TITLE_MAX・CONTENT_MAX を使う（parse_text に渡される）
 TIMEOUT = 10                       # LINE への通信を待つ秒数
 
 HELP = ("📝 使い方\n"
@@ -47,7 +46,7 @@ def verify_signature(secret, body, signature):
     return hmac.compare_digest(base64.b64encode(digest), signature.encode("utf-8"))
 
 
-def parse_text(text):
+def parse_text(text, title_max, content_max):
     """送られた文を見分ける。(種類, 中身) を返す
 
     種類：list（一覧）・done（やったこと）・help（使い方）・add（登録）・error（登録できない）
@@ -66,11 +65,11 @@ def parse_text(text):
     title, content = first.strip(), rest.strip()
     if not title:
         return "error", "タイトルが空です。「！」の後ろにやることを書いてください。"
-    if len(title) > TITLE_MAX:
-        return "error", (f"タイトルは{TITLE_MAX}文字までです（いま{len(title)}文字）。\n"
+    if len(title) > title_max:
+        return "error", (f"タイトルは{title_max}文字までです（いま{len(title)}文字）。\n"
                          "1行目を短くして、くわしくは2行目から書いてください。")
-    if len(content) > CONTENT_MAX:
-        return "error", f"内容（2行目から）は{CONTENT_MAX}文字までです（いま{len(content)}文字）。"
+    if len(content) > content_max:
+        return "error", f"内容（2行目から）は{content_max}文字までです（いま{len(content)}文字）。"
     return "add", {"title": title, "content": content, "important": important}
 
 

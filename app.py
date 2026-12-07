@@ -30,6 +30,7 @@ from flask import (Flask, abort, flash, redirect, render_template, request,
                    session, url_for)
 from google.auth.exceptions import GoogleAuthError, TransportError
 from requests.exceptions import RequestException
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 # ============================================================
 # 設定（ここをまとめて変える）
@@ -88,6 +89,9 @@ def missing_settings():
 # Flask の準備
 # ============================================================
 app = Flask(__name__)
+# Vercel は前に中継役（プロキシ）がいるので、その知らせ（https か・どの URL か）を信じる。
+# これが無いと LINE の返事に付ける URL が http:// になることがある
+app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.permanent_session_lifetime = timedelta(days=LOGIN_DAYS)
 app.config.update(
@@ -475,9 +479,18 @@ def edit(todo_id):
 @app.route("/toggle/<todo_id>", methods=["POST"])
 @login_required
 def toggle(todo_id):
-    """完了 ⇔ 未完了 を切り替える。完了にした日時は J 列に残し、戻すと消す"""
+    """完了 ⇔ 未完了 を切り替える。完了にした日時は J 列に残し、戻すと消す
+
+    フォームは「どちらにしたいか」（to=done／open）も送る。もうその状態なら何もしない。
+    2回続けて押したときに、完了 → 未完了 → 完了 と2回切り替わるのを防ぐため。
+    """
     sheet = open_sheet()
     todo = find_todo(sheet, todo_id)
+    want = request.form.get("to")
+    if (want == "done" and todo["done"]) or (want == "open" and not todo["done"]):
+        if request.form.get("back") in PERIODS:
+            return redirect(url_for("done", period=request.form["back"]))
+        return redirect(url_for("index"))
     row = todo["row"]
     stamp = now_text()
     sheet_call(sheet.batch_update, [
@@ -527,11 +540,15 @@ def callback():
         return "署名が合いません", 400
     try:
         events = json.loads(body).get("events", [])
-    except (json.JSONDecodeError, AttributeError):
+    except (ValueError, AttributeError):   # ValueError は壊れた JSON と壊れた文字（UTF-8）の両方
         return "形が正しくありません", 400
     for event in events:   # LINE の「検証」ボタンでは events が空で届く
-        if event.get("type") != "message" or "replyToken" not in event:
+        if not isinstance(event, dict) or event.get("type") != "message" or "replyToken" not in event:
             continue
+        if event.get("source", {}).get("type") != "user":
+            continue   # グループ・複数人トークでは何もしない（話したことが登録され、一覧が皆に見えるため）
+        if event.get("deliveryContext", {}).get("isRedelivery"):
+            continue   # LINE が同じ知らせを送り直したもの。もう一度登録すると2件になるため
         text = answer_line(event)
         line_bot.reply(os.environ["LINE_CHANNEL_ACCESS_TOKEN"], event["replyToken"], text)
     return "OK"
@@ -544,7 +561,7 @@ def answer_line(event):
     message = event.get("message", {})
     if message.get("type") != "text":
         return line_bot.TEXT_ONLY
-    kind, data = line_bot.parse_text(message.get("text", ""))
+    kind, data = line_bot.parse_text(message.get("text", ""), TITLE_MAX, CONTENT_MAX)
     if kind == "help":
         return line_bot.HELP
     if kind == "error":

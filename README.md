@@ -1,6 +1,6 @@
 # flask-todo-sheets
 
-公開 URL：（公開後に入れます）
+公開 URL：https://flask-todo-sheets.vercel.app （合言葉が必要です）
 
 Flask と Google スプレッドシートで作った、スマホで使える To Do リストの Web アプリです。Vercel で公開しています。
 

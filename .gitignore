@@ -18,3 +18,5 @@ service_account.json
 .vercel/
 作業記録.md
 提出記事.md
+.vercel
+.env*

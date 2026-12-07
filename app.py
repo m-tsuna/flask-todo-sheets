@@ -113,7 +113,14 @@ def open_sheet():
         try:
             sheet = book.worksheet(SHEET_NAME)
         except gspread.WorksheetNotFound:
-            sheet = book.add_worksheet(SHEET_NAME, rows=100, cols=len(HEADERS))
+            # 最初からある空のシート（「シート1」）があれば、名前を変えてそれを使う。
+            # 別のタブを足すと、開いたときに空の「シート1」が見えて、入っていないように見えるため
+            first = book.sheet1
+            if not first.get_all_values():
+                first.update_title(SHEET_NAME)
+                sheet = first
+            else:
+                sheet = book.add_worksheet(SHEET_NAME, rows=100, cols=len(HEADERS), index=0)
         if sheet.row_values(1) != HEADERS:
             sheet.update([HEADERS], "A1")
         _sheet_cache["sheet"] = sheet

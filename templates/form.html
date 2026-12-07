@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ '編集' if mode == 'edit' else '追加' }}｜To Do リスト{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('index') }}">← 一覧に戻る</a></p>
+<h1>{{ 'やることを編集' if mode == 'edit' else 'やることを追加' }}</h1>
+
+<form method="post" class="card" id="todo-form"
+      data-today="{{ today }}" data-original-due="{{ values.due if mode == 'edit' else '' }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  {% if errors %}<div class="errors">{% for e in errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+
+  <label for="title">タイトル</label>
+  <input type="text" id="title" name="title" value="{{ values.title }}" maxlength="100" required
+         placeholder="例：保育園の書類を出す" {{ 'autofocus' if mode == 'new' }}>
+
+  <label for="content">内容 <span class="opt">（なくてもOK）</span></label>
+  <textarea id="content" name="content" maxlength="1000" placeholder="例：園長先生に手渡し">{{ values.content }}</textarea>
+
+  <label for="due">期日 <span class="opt">（なくてもOK）</span></label>
+  <input type="date" id="due" name="due" value="{{ values.due }}">
+
+  <button class="btn" type="submit" id="save">{{ '保存する' if mode == 'edit' else '登録する' }}</button>
+  <p class="hint" id="save-hint">タイトルを入れると押せるようになります。</p>
+</form>
+
+{% if mode == 'edit' %}
+<form method="post" action="{{ url_for('delete', todo_id=todo.id) }}" id="delete-form"
+      data-title="{{ todo.title }}" style="text-align:center;margin-top:24px">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <button class="link-btn danger" type="submit">このやることを削除する</button>
+</form>
+{% endif %}
+
+<script>
+  // タイトルが空（空白だけも）の間は、登録ボタンを押せないようにする
+  const form = document.getElementById("todo-form");
+  const title = document.getElementById("title");
+  const save = document.getElementById("save");
+  const hint = document.getElementById("save-hint");
+  function updateButton() {
+    const empty = title.value.trim() === "";
+    save.disabled = empty;
+    hint.style.display = empty ? "block" : "none";
+  }
+  title.addEventListener("input", updateButton);
+  updateButton();
+
+  // 期日を過去の日付に変えたときは、一言たしかめる
+  form.addEventListener("submit", (event) => {
+    const due = document.getElementById("due").value;
+    if (due && due < form.dataset.today && due !== form.dataset.originalDue) {
+      if (!confirm("期日が過去の日付（" + due.replaceAll("-", "/") + "）ですが、よろしいですか？")) {
+        event.preventDefault();
+      }
+    }
+  });
+
+  // 削除の前に確認する
+  const del = document.getElementById("delete-form");
+  if (del) {
+    del.addEventListener("submit", (event) => {
+      if (!confirm("「" + del.dataset.title + "」を削除しますか？\nもとに戻せません。")) {
+        event.preventDefault();
+      }
+    });
+  }
+</script>
+{% endblock %}

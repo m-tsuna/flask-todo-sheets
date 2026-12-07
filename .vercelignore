@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+service_account.json
+作業記録.md
+提出記事.md
+要件定義書.md
+tests/
+__pycache__/
+.DS_Store

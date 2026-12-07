@@ -1,0 +1,9 @@
+[project]
+name = "flask-todo-sheets"
+version = "1.0.0"
+requires-python = ">=3.12"
+dependencies = ["flask>=3.1", "gspread>=6.2", "requests>=2.31"]
+
+# Vercel に「app.py の app（Flask）を動かす」と伝える（無いと No python entrypoint found になる）
+[tool.vercel]
+entrypoint = "app:app"

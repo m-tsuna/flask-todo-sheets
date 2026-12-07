@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  .list { list-style:none; margin:0; padding:0; }
+  .item { display:flex; align-items:stretch; background:#fff; border-radius:14px; margin-bottom:10px;
+          box-shadow:0 1px 2px rgba(0,0,0,.06); border-left:6px solid transparent; }
+  .item.over { border-left-color:var(--over); }
+  .item.today { border-left-color:var(--today); }
+  .item.done { opacity:.5; }
+  .item form { display:flex; }
+  .check { width:56px; border:none; background:none; font-size:1.6rem; cursor:pointer; color:#9ca3af; }
+  .item.done .check { color:#16a34a; }
+  .body { flex:1; display:block; padding:12px 12px 12px 0; color:inherit; text-decoration:none; min-width:0; }
+  .title { font-weight:700; overflow-wrap:anywhere; }
+  .item.done .title { text-decoration:line-through; }
+  .meta { font-size:.85rem; color:var(--sub); margin-top:2px; }
+  .badge { display:inline-block; font-size:.75rem; font-weight:700; color:#fff; border-radius:6px; padding:1px 6px; margin-right:6px; }
+  .over .badge { background:var(--over); } .today .badge { background:var(--today); }
+  .over .due { color:var(--over); font-weight:700; } .today .due { color:var(--today); font-weight:700; }
+  .content { font-size:.85rem; color:var(--sub); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .empty { text-align:center; color:var(--sub); padding:40px 0; }
+  .head { display:flex; justify-content:space-between; align-items:center; }
+</style>
+<div class="head">
+  <h1>To Do リスト</h1>
+  <form method="post" action="{{ url_for('logout') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="link-btn" type="submit">ログアウト</button>
+  </form>
+</div>
+
+{% if todos %}
+<ul class="list">
+  {% for t in todos %}
+  <li class="item {{ t.state }} {{ 'done' if t.done }}">
+    <form method="post" action="{{ url_for('toggle', todo_id=t.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="check" type="submit" aria-label="{{ '未完了に戻す' if t.done else '完了にする' }}">{{ '☑' if t.done else '☐' }}</button>
+    </form>
+    <a class="body" href="{{ url_for('edit', todo_id=t.id) }}">
+      <div class="title">{{ t.title }}</div>
+      <div class="meta">
+        {% if t.state == 'over' %}<span class="badge">期限切れ</span>{% elif t.state == 'today' %}<span class="badge">今日</span>{% endif %}
+        <span class="due">{{ t.due[5:].replace('-', '/') if t.due else '期日なし' }}</span>
+      </div>
+      {% if t.content %}<div class="content">{{ t.content }}</div>{% endif %}
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+<p class="hint">☐ を押すと完了、文字を押すと編集できます。</p>
+{% else %}
+<p class="empty">やることはまだありません。<br>下の「＋ 追加」から登録してください。</p>
+{% endif %}
+{% endblock %}
+
+{% block bottom %}
+<div class="bottom"><a class="btn" href="{{ url_for('new') }}">＋ 追加</a></div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}エラー｜To Do リスト{% endblock %}
+{% block content %}
+<h1>うまくいきませんでした</h1>
+<div class="card">
+  <div class="errors"><p>{{ what }}</p></div>
+  <p>→ {{ how }}</p>
+  <a class="btn sub" href="/">一覧に戻る</a>
+</div>
+{% endblock %}
